@@ -18,9 +18,9 @@ A fictional-policy RAG assessment project for Kestrel Nova Ltd. The company and 
 Requires Python 3.11 or newer.
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
-python -m pip install -e '.[dev,rag]'
+python3 -m pip install -e '.[dev,rag]'
 cp .env.example .env
 ```
 
@@ -29,8 +29,8 @@ Configure `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` in your local `.env` fo
 ## Build indexes
 
 ```bash
-python scripts/build_index.py
-python scripts/build_embeddings.py
+python3 scripts/build_index.py
+python3 scripts/build_embeddings.py
 ```
 
 - `build_index.py` writes an inspectable JSONL manifest (`indexes/policy_sections.jsonl`) of numbered policy sections with SHA-256 source fingerprints.
@@ -39,7 +39,7 @@ python scripts/build_embeddings.py
 ## Run
 
 ```bash
-python -m app.main
+python3 -m app.main
 ```
 
 The service listens on `0.0.0.0:8000` by default. Set `PORT` to use a different port.
@@ -77,9 +77,9 @@ pytest
 Run the 15-question contract evaluation (`data/test_questions.csv` -> `results.csv`):
 
 ```bash
-python scripts/evaluate.py
+python3 scripts/evaluate.py
 # Or against a running server:
-python scripts/evaluate.py --base-url http://localhost:8000
+python3 scripts/evaluate.py --base-url http://localhost:8000
 ```
 
 ## Data and contract
