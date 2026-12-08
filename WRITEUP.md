@@ -1,5 +1,6 @@
 # Engineering Write-Up: Company Policy Q&A Assistant
 
+**Author:** Shwarji Khatang  
 **System:** Kestrel Nova Ltd — Policy Q&A RAG API (`POST /ask`)  
 **Stack:** FastAPI · Hybrid Retrieval (BM25 + `sentence-transformers/all-MiniLM-L6-v2` via RRF) · `openai/gpt-oss-120b` (Groq)
 
