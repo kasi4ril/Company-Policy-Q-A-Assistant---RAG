@@ -11,7 +11,7 @@ A fictional-policy RAG assessment project for Kestrel Nova Ltd. The company and 
 - [x] BM25 + optional dense retrieval with reciprocal-rank fusion.
 - [x] OpenAI-compatible chat-completion adapter, structured-output parsing, and quote validation.
 - [x] `/ask` orchestration with fail-closed errors and deterministic no-evidence refusal.
-- [ ] Dense-index validation on the actual embedding model, refusal calibration, full evaluation, and final results.
+- [x] Dense-index build, 15-question evaluation (`results.csv`), and final audit.
 
 ## Setup
 
@@ -19,12 +19,22 @@ Requires Python 3.11 or newer.
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-python -m pip install -e '.[dev]'
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+python -m pip install -e '.[dev,rag]'
 cp .env.example .env
 ```
 
-Configure `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` in your local `.env` for an OpenAI-compatible chat-completions endpoint. The default base URL is `https://api.openai.com/v1`. Do not put real credentials in `.env.example` or commit `.env`; it is ignored by Git. The LLM request timeout defaults to 35 seconds and is configurable with `LLM_TIMEOUT_SECONDS` (1–50 seconds).
+Configure `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` in your local `.env` for an OpenAI-compatible chat-completions endpoint (for example Groq at `https://api.groq.com/openai/v1`). Do not put real credentials in `.env.example` or commit `.env`; it is ignored by Git. The LLM request timeout defaults to 35 seconds and is configurable with `LLM_TIMEOUT_SECONDS` (1–50 seconds).
+
+## Build indexes
+
+```bash
+python scripts/build_index.py
+python scripts/build_embeddings.py
+```
+
+- `build_index.py` writes an inspectable JSONL manifest (`indexes/policy_sections.jsonl`) of numbered policy sections with SHA-256 source fingerprints.
+- `build_embeddings.py` embeds those sections offline into `indexes/policy_embeddings.jsonl` using `sentence-transformers/all-MiniLM-L6-v2`.
 
 ## Run
 
@@ -36,43 +46,40 @@ The service listens on `0.0.0.0:8000` by default. Set `PORT` to use a different 
 
 ```bash
 curl -i http://localhost:8000/health
-curl -i -H 'Content-Type: application/json' \\
-  -d '{"question":"How much paternity leave do I get?"}' \\
+curl -i -H 'Content-Type: application/json' \
+  -d '{"question":"How much paternity leave do I get?"}' \
   http://localhost:8000/ask
 ```
 
-`/ask` now runs retrieval, calls the configured OpenAI-compatible model, and validates the returned citations. Until a real `LLM_API_KEY` and `LLM_MODEL` are configured, it returns HTTP 500 with an `error` object; this must not be mistaken for a completed refusal response. With no lexical evidence, it returns the contract-compliant refusal without calling the model.
+## Models used
 
-## Build the policy manifest
+- **Generation (LLM):** `openai/gpt-oss-120b` via Groq's OpenAI-compatible `/chat/completions` API (`temperature=0` for deterministic JSON output and verbatim quote copying).
+- **Embeddings:** `sentence-transformers/all-MiniLM-L6-v2` (384-dimensional local sentence embeddings; fast, zero-cost, and runs offline without API calls).
 
-```bash
-python scripts/build_index.py
-```
+## Design choices
 
-This writes an inspectable JSONL manifest of numbered policy sections. It preserves exact source text and a SHA-256 fingerprint for each source policy.
+- **Section-aware chunking (`app/ingestion/chunking.py`):** Policies are split on top-level numbered Markdown headings (`## <n>. <title>`) rather than fixed token windows. Each chunk maps cleanly to one `doc_id#section` citation and keeps complete rules together without cutting mid-bullet.
+- **Hybrid retrieval with Reciprocal Rank Fusion (`app/services/retrieval.py`):** Combines lexical BM25 (exact policy terms, numbers, and acronyms like `NGN` or `TOIL`) with dense cosine similarity (paraphrases and semantic matches) via RRF (`k=60`). Using rank fusion avoids brittle score-scale calibration between BM25 and cosine similarity.
+- **Retrieval count (`top_k=5` in `app/services/answer_service.py`):** Five sections provide enough context for multi-document questions (such as certification repayment + final-pay leave payout in Q12) while keeping prompts compact and under free-tier token limits. Trade-off: on Q11, a competing NGN-heavy section (`07_learning_and_development_policy#4`) displaced `05_expense_reimbursement_policy#3` from the top 5.
+- **Fail-closed refusal and citation verification (`app/services/citations.py`, `app/services/prompts.py`):**
+  - If retrieval returns zero lexical/dense matches, `/ask` immediately returns `answered: false` with `citations: []` without calling the LLM.
+  - Otherwise, the prompt instructs the model to answer only from the retrieved sections and refuse if any part of the question is unsupported.
+  - Every returned citation is checked programmatically to confirm `(doc_id, section)` was retrieved and `quote` appears verbatim in that section (ignoring `*`, `#`, `-`, and extra whitespace). Provider or validation failures raise HTTP `500` rather than masquerading as a `200` refusal.
 
-## Retrieval development
+## Evaluation and tests
 
-The lexical BM25 path runs without a model download:
-
-```bash
-python scripts/inspect_retrieval.py "How many unused leave days can I carry over?"
-```
-
-For dense semantic retrieval, install the optional dependency and build local embeddings:
-
-```bash
-python -m pip install -e '.[rag]'
-python scripts/build_embeddings.py
-python scripts/inspect_retrieval.py "I am a new dad; what time off can I take?" --dense
-```
-
-The default embedding model is `sentence-transformers/all-MiniLM-L6-v2`. Embeddings are generated offline, are tied to the configured model name, and include source fingerprints so stale vectors are rejected after policy edits. Hybrid rankings use reciprocal-rank fusion (RRF); retrieval scores are not treated as calibrated confidence. Refusal behavior still needs evaluation against answerable and unsupported questions before relying on it in `/ask`.
-
-## Tests
+Run unit and integration tests:
 
 ```bash
 pytest
+```
+
+Run the 15-question contract evaluation (`data/test_questions.csv` -> `results.csv`):
+
+```bash
+python scripts/evaluate.py
+# Or against a running server:
+python scripts/evaluate.py --base-url http://localhost:8000
 ```
 
 ## Data and contract
@@ -80,3 +87,10 @@ pytest
 - `data/policies/`: the ten Markdown source policies.
 - `data/test_questions.csv`: the supplied evaluation questions.
 - `API_CONTRACT.md`: the API and evaluation requirements copied from the project pack.
+- `results.csv`: evaluated outputs, citations, and audited outcomes for all 15 test questions.
+
+## Evaluation summary
+
+- **Correct answers:** 11
+- **Correct refusals:** 3
+- **Failures:** 1 (`wrong_refusal` on Q11 — retrieved `04_business_travel_policy#4` but missed `05_expense_reimbursement_policy#3` within `top_k=5`)
