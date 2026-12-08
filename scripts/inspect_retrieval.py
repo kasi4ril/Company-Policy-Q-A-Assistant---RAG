@@ -1,7 +1,11 @@
-"""Inspect top retrieval candidates before wiring in answer generation."""
+
+#Inspect top retrieval candidates before wiring in answer generation.
+
+from __future__ import annotations
+
 from argparse import ArgumentParser
-from pathlib import Path
 import os
+from pathlib import Path
 
 from app.services.retrieval import (
     HybridRetriever,
@@ -15,6 +19,8 @@ EMBEDDINGS_PATH = ROOT / "indexes" / "policy_embeddings.jsonl"
 
 
 def main() -> None:
+
+    #Run retrieval for one query and print the top matches so that ranking can be debug.
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("query", help="Question to search for")
     parser.add_argument("--top-k", type=int, default=5)

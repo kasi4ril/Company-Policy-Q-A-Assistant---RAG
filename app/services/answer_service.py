@@ -22,11 +22,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class AnswerService:
+    """Ties retrieval, the LLM call, and citation verification together."""
+
     def __init__(self, retriever: HybridRetriever, llm: OpenAICompatibleChatClient):
         self.retriever = retriever
         self.llm = llm
 
     async def answer(self, question: str) -> AskResponse:
+        """Find relevant policy sections and return a verified answer or refusal."""
         hits = self.retriever.retrieve(question, top_k=5)
         if not hits:
             # No lexical evidence at all: fail closed without asking the model.

@@ -52,6 +52,7 @@ class BM25Index:
         self.term_freqs = [dict(Counter(tokens)) for tokens in self.tokens]
 
     def scores(self, query: str) -> list[float]:
+        """Score every indexed section against `query` using Okapi BM25."""
         if not self.n_docs:
             return []
         query_terms = set(tokenize(query))
@@ -205,6 +206,11 @@ class HybridRetriever:
             raise ValueError("Dense vector IDs do not match policy section IDs")
 
     def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchHit]:
+        """Rank sections with Reciprocal Rank Fusion (RRF) and return the top_k.
+
+        I fuse ranks (1 / (rrf_k + rank)) instead of raw BM25 and cosine
+        scores because those two scales don't mix cleanly without tuning.
+        """
         if not query.strip():
             raise ValueError("query must not be blank")
         if top_k < 1:
@@ -248,6 +254,7 @@ class HybridRetriever:
 
 
 def _cosine(left: Sequence[float], right: Sequence[float]) -> float:
+    """Standard cosine similarity between two equal-length vectors."""
     if len(left) != len(right):
         raise ValueError("Cannot compare vectors with different dimensions")
     left_norm = math.sqrt(sum(float(x) * float(x) for x in left))

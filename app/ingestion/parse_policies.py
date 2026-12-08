@@ -16,6 +16,12 @@ SECTION_HEADING = re.compile(r"^##\s+(?P<section>\d+)\.\s+(?P<heading>.+?)\s*$",
 
 @dataclass(frozen=True)
 class PolicySection:
+    """One numbered H2 section from a policy file.
+
+    I use `<doc_id>:<section>:0` as the chunk_id and keep the file's SHA-256
+    hash so we catch stale embeddings right away if a policy file is edited.
+    """
+
     chunk_id: str
     doc_id: str
     section: str

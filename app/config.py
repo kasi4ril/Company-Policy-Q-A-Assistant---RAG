@@ -1,4 +1,4 @@
-"""Small environment-based configuration surface."""
+#Small environment-based configuration surface."""
 import os
 
 from dotenv import load_dotenv
@@ -7,10 +7,14 @@ from app.services.generation import LLMSettings
 
 # Load developer-local configuration when present; process environment values
 # still take precedence. The .env file is git-ignored.
+
 load_dotenv()
 
 
 def get_port() -> int:
+
+    #Grab the port from PORT (defaults to 8000).
+
     raw_port = os.getenv("PORT", "8000")
     try:
         port = int(raw_port)
@@ -22,7 +26,11 @@ def get_port() -> int:
 
 
 def get_llm_settings() -> LLMSettings:
-    """Read secrets/config from process environment or ignored local .env."""
+
+    """Load LLM settings from env vars (or our local .env during dev).
+    I cap the timeout at 50s so retrieval + LLM + validation always finish
+    within the 60-second request limit.
+    """
     try:
         timeout_seconds = float(os.getenv("LLM_TIMEOUT_SECONDS", "35"))
     except ValueError as exc:

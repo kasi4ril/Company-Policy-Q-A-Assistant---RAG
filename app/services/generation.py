@@ -37,6 +37,7 @@ class OpenAICompatibleChatClient:
         self.transport = transport
 
     async def generate_json(self, *, system_prompt: str, user_prompt: str) -> GeneratedAnswer:
+        """Hit /chat/completions at temperature=0 and parse the JSON into GeneratedAnswer."""
         base_url = self.settings.base_url.rstrip("/")
         url = f"{base_url}/chat/completions"
         payload: dict[str, Any] = {

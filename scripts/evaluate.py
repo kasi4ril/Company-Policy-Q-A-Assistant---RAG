@@ -1,9 +1,7 @@
-"""Run the 15-question contract evaluation and write results.csv.
-
-This script exercises the same POST /ask contract used by the grader, either
-against a running server (--base-url) or in-process via FastAPI's TestClient.
-After running, review each row's `outcome` and `notes` against the source
-policies before submitting results.csv.
+"""Running all 15 test questions through POST /ask and save results.csv.
+Both hitting a live server (--base-url) and running in-process via
+FastAPI's TestClient are supported so it's easy to run anywhere. After it finishes,
+each row's `outcome` and `notes` against the actual policies is reviewed.
 """
 from __future__ import annotations
 
@@ -33,11 +31,11 @@ RESULT_COLUMNS = [
 
 
 def format_citations(citations: list[dict[str, Any]]) -> str:
-    """Format API citations as semicolon-separated `doc_id#section` tokens.
 
-    Deduplicates repeated sections while preserving first-seen order so the
-    output matches the contract example cleanly even when multiple quotes come
-    from the same section.
+    """Turn API citations into `doc_id#section` tokens joined by semicolons.
+
+    Deduplicate repeated sections (keeping first-seen order) so the CSV stays
+    clean even when an answer pulls two quotes from the same section.
     """
     seen: set[str] = set()
     tokens: list[str] = []
@@ -50,7 +48,9 @@ def format_citations(citations: list[dict[str, Any]]) -> str:
 
 
 def load_questions(input_path: Path) -> list[dict[str, str]]:
-    """Read evaluation questions from CSV and verify required columns."""
+
+    #Read evaluation questions from CSV and verify required columns."""
+
     with input_path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         if not reader.fieldnames or "id" not in reader.fieldnames or "question" not in reader.fieldnames:
@@ -66,12 +66,11 @@ def ask_question(
     retries: int = 2,
     retry_wait_seconds: float = 15.0,
 ) -> dict[str, Any]:
-    """Call POST /ask and fail loudly on persistent non-200 responses.
-
-    Per API_CONTRACT.md, a failed request (4xx/5xx) must never be recorded as a
-    refusal (`answered: false`). During batch evaluation against free-tier LLM
-    APIs, transient HTTP 500s often wrap upstream 429 rate limits, so we allow
-    bounded retries with backoff before failing.
+    
+    """Call POST /ask and raise on persistent non-200 responses.
+    A failed request must never be logged as a refusal (`answered: false`).
+    Since free-tier LLM APIs return 429s when hit too fast (which our API
+    surfaces as 500), retrials can be made a couple of times with backoff before failing.
     """
     for attempt in range(retries + 1):
         response = client.post(ask_url, json={"question": question})
@@ -94,7 +93,9 @@ def evaluate_all(
     delay_seconds: float = 3.0,
     retries: int = 2,
 ) -> list[dict[str, str]]:
-    """Evaluate every question and return contract-shaped CSV row dicts."""
+    
+    #Evaluate every question and return contract-shaped CSV row dicts."""
+
     rows: list[dict[str, str]] = []
 
     if base_url:
@@ -126,7 +127,9 @@ def evaluate_all(
 
 
 def _to_result_row(question_row: dict[str, str], payload: dict[str, Any]) -> dict[str, str]:
-    """Map an API response payload to one results.csv row."""
+    
+    #Map an API response payload to one results.csv row."""
+
     answered = bool(payload["answered"])
     return {
         "id": question_row["id"],
@@ -134,7 +137,8 @@ def _to_result_row(question_row: dict[str, str], payload: dict[str, Any]) -> dic
         "answered": "true" if answered else "false",
         "answer": str(payload["answer"]),
         "citations": format_citations(payload.get("citations", [])),
-        # Leave human-judgement fields blank for explicit audit after generation.
+
+        # Leave outcome and notes blank for human review after the evaluation run.
         "outcome": "",
         "notes": "",
     }

@@ -1,4 +1,5 @@
-"""HTTP layer: validate requests and delegate work to the answer service."""
+
+#HTTP layer: validate requests and delegate work to the answer service.
 import logging
 
 from fastapi import FastAPI, Request
@@ -29,22 +30,25 @@ async def validation_error_handler(
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    # Keep this response minimal and exact as required by the contract.
+    """Quick health check so we know the server is up before sending questions."""
     return {"status": "ok"}
 
 
 @app.post("/ask", response_model=AskResponse)
 async def ask(payload: AskRequest, request: Request) -> AskResponse | JSONResponse:
-    """Answer only from the policy corpus and return contract-shaped JSON."""
+    """Handle a policy question and return a grounded JSON response."""
     try:
+        # Build the service once and cache it on app.state so no need to reload
+        # the embedding model and indexes on every incoming request.
+        
         service = getattr(request.app.state, "answer_service", None)
         if service is None:
             service = build_default_answer_service()
             request.app.state.answer_service = service
         return await service.answer(payload.question)
     except Exception as exc:
-        # Do not return an apparent refusal for provider/config/citation failures.
-        # Keep error details out of the public response and never log credentials.
+        # Never disguise a broken provider call or failed citation check as a
+        # normal refusal—return 500 and keep internal details out of the response.
         LOGGER.error("Policy answer pipeline failed (%s)", type(exc).__name__)
         return JSONResponse(
             status_code=500,
@@ -53,6 +57,7 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse | JSONRespon
 
 
 def run() -> None:
+    """Start the Uvicorn server on the configured port."""
     import uvicorn
 
     from app.config import get_port
