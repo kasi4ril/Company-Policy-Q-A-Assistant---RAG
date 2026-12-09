@@ -1,15 +1,15 @@
-"""Running all 15 test questions through POST /ask and save results.csv.
-Both hitting a live server (--base-url) and running in-process via
-FastAPI's TestClient are supported so it's easy to run anywhere. After it finishes,
-each row's `outcome` and `notes` against the actual policies is reviewed.
+"""Run the supplied questions through POST /ask and save the responses to CSV.
+
+With --base-url, use a running server. Otherwise, call the same app in process.
+After the run, review each answer against the policies and fill outcome and notes.
 """
 from __future__ import annotations
 
 from argparse import ArgumentParser
+import asyncio
 import csv
 from pathlib import Path
 import sys
-import time
 from typing import Any
 
 import httpx
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INPUT_PATH = ROOT / "data" / "test_questions.csv"
 DEFAULT_OUTPUT_PATH = ROOT / "results.csv"
 
-# Contract-defined column order for results.csv (see API_CONTRACT.md section 4).
+# Contract-defined column order for results.csv.
 RESULT_COLUMNS = [
     "id",
     "question",
@@ -48,36 +48,29 @@ def format_citations(citations: list[dict[str, Any]]) -> str:
 
 
 def load_questions(input_path: Path) -> list[dict[str, str]]:
-
-    #Read evaluation questions from CSV and verify required columns."""
-
-    with input_path.open("r", encoding="utf-8", newline="") as handle:
+    """Read questions from the supplied CSV."""
+    with input_path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         if not reader.fieldnames or "id" not in reader.fieldnames or "question" not in reader.fieldnames:
             raise ValueError(f"{input_path} must contain 'id' and 'question' columns")
         return [row for row in reader]
 
 
-def ask_question(
-    client: httpx.Client,
+async def ask_question(
+    client: httpx.AsyncClient,
     question: str,
     *,
     ask_url: str,
     retries: int = 2,
     retry_wait_seconds: float = 15.0,
 ) -> dict[str, Any]:
-    
-    """Call POST /ask and raise on persistent non-200 responses.
-    A failed request must never be logged as a refusal (`answered: false`).
-    Since free-tier LLM APIs return 429s when hit too fast (which our API
-    surfaces as 500), retrials can be made a couple of times with backoff before failing.
-    """
+    """Retry transient service failures before reporting an HTTP error."""
     for attempt in range(retries + 1):
-        response = client.post(ask_url, json={"question": question})
+        response = await client.post(ask_url, json={"question": question})
         if response.status_code == 200:
             return response.json()
         if response.status_code == 500 and attempt < retries:
-            time.sleep(retry_wait_seconds * (attempt + 1))
+            await asyncio.sleep(retry_wait_seconds * (attempt + 1))
             continue
         raise RuntimeError(
             f"POST {ask_url} returned HTTP {response.status_code}: {response.text}"
@@ -85,7 +78,7 @@ def ask_question(
     raise RuntimeError(f"POST {ask_url} exhausted retries")
 
 
-def evaluate_all(
+async def evaluate_all(
     questions: list[dict[str, str]],
     *,
     base_url: str | None = None,
@@ -93,35 +86,22 @@ def evaluate_all(
     delay_seconds: float = 3.0,
     retries: int = 2,
 ) -> list[dict[str, str]]:
-    
-    #Evaluate every question and return contract-shaped CSV row dicts."""
+    """Evaluate each question and return rows for human review."""
+    transport = None
+    if not base_url:
+        from app.main import app
+
+        transport = httpx.ASGITransport(app=app)
+        base_url = "http://local.test"
 
     rows: list[dict[str, str]] = []
-
-    if base_url:
-        ask_url = f"{base_url.rstrip('/')}/ask"
-        with httpx.Client(timeout=timeout_seconds) as client:
-            for index, item in enumerate(questions):
-                if index > 0 and delay_seconds > 0:
-                    time.sleep(delay_seconds)
-                payload = ask_question(
-                    client, item["question"], ask_url=ask_url, retries=retries
-                )
-                rows.append(_to_result_row(item, payload))
-        return rows
-
-    # In-process mode avoids needing a separate uvicorn process while still
-    # exercising FastAPI validation, retrieval, generation, and citation checks.
-    from fastapi.testclient import TestClient
-    from app.main import app
-
-    with TestClient(app) as client:
-        for index, item in enumerate(questions):
-            if index > 0 and delay_seconds > 0:
-                time.sleep(delay_seconds)
-            payload = ask_question(
-                client, item["question"], ask_url="/ask", retries=retries
-            )
+    ask_url = f"{base_url.rstrip('/')}/ask"
+    async with httpx.AsyncClient(transport=transport, timeout=timeout_seconds) as client:
+        for index, item in enumerate(questions, start=1):
+            if index > 1 and delay_seconds > 0:
+                await asyncio.sleep(delay_seconds)
+            print(f"Evaluating {index}/{len(questions)} (question {item['id']})", flush=True)
+            payload = await ask_question(client, item["question"], ask_url=ask_url, retries=retries)
             rows.append(_to_result_row(item, payload))
     return rows
 
@@ -147,7 +127,7 @@ def _to_result_row(question_row: dict[str, str], payload: dict[str, Any]) -> dic
 def write_results(output_path: Path, rows: list[dict[str, str]]) -> None:
     """Write evaluation rows to CSV using standard quoting for multiline text."""
     with output_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=RESULT_COLUMNS)
+        writer = csv.DictWriter(handle, fieldnames=RESULT_COLUMNS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -186,11 +166,13 @@ def main() -> None:
     args = parser.parse_args()
 
     questions = load_questions(args.input)
-    rows = evaluate_all(
-        questions,
-        base_url=args.base_url,
-        delay_seconds=args.delay,
-        retries=args.retries,
+    rows = asyncio.run(
+        evaluate_all(
+            questions,
+            base_url=args.base_url,
+            delay_seconds=args.delay,
+            retries=args.retries,
+        )
     )
     write_results(args.output, rows)
     answered_count = sum(1 for row in rows if row["answered"] == "true")

@@ -26,11 +26,7 @@ def get_port() -> int:
 
 
 def get_llm_settings() -> LLMSettings:
-
-    """Load LLM settings from env vars (or our local .env during dev).
-    I cap the timeout at 50s so retrieval + LLM + validation always finish
-    within the 60-second request limit.
-    """
+    """Load provider settings and its network timeout from the environment."""
     try:
         timeout_seconds = float(os.getenv("LLM_TIMEOUT_SECONDS", "35"))
     except ValueError as exc:

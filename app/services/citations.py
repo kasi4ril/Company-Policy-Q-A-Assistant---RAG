@@ -38,8 +38,9 @@ def validate_citations(output: GeneratedAnswer, hits: Sequence[SearchHit]) -> li
         source = allowed.get((citation.doc_id, citation.section))
         if source is None:
             raise CitationValidationError("Citation refers to evidence that was not retrieved")
-        if not citation.quote.strip():
+        quote = normalize_for_contract_check(citation.quote)
+        if not quote:
             raise CitationValidationError("Citation quote is empty")
-        if normalize_for_contract_check(citation.quote) not in normalize_for_contract_check(source):
+        if quote not in normalize_for_contract_check(source):
             raise CitationValidationError("Citation quote does not match the source text")
     return output.citations
