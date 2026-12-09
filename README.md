@@ -55,6 +55,22 @@ curl -i -H 'Content-Type: application/json' \
 
 `/ask` gives the answering pipeline 59 seconds so the server has time to return the response within 60 seconds. The provider's network timeout defaults to 35 seconds and is configurable with `LLM_TIMEOUT_SECONDS` (1–50 seconds).
 
+### Test in a browser
+
+With the server running, open the interactive API docs. [Swagger UI on port 8000](http://127.0.0.1:8000/docs)
+
+If port `8000` is in use, start the server with `PORT=8001 python3 -m app.main`. [Swagger UI on port 8001](http://127.0.0.1:8001/docs)
+
+1. Expand **POST /ask** and click **Try it out**.
+2. Enter this JSON in the request body.
+
+   ```json
+   {"question": "How much paternity leave do I get?"}
+   ```
+
+3. Click **Execute**. Under **Server response**, expect HTTP `200`, `answered: true`, and an answer of 10 working days with a citation to `08_parental_leave_policy`, section `2`.
+4. To test a refusal, submit `{"question": "Can I bring my dog to the office?"}`. Expect HTTP `200`, `answered: false`, and `citations: []`.
+
 ## Models used
 
 - **Generation (LLM):** `openai/gpt-oss-120b` via Groq's OpenAI-compatible `/chat/completions` API. `temperature=0` reduces variation across runs.

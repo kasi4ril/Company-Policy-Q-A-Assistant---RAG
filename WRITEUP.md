@@ -18,6 +18,10 @@ The final run sent all 15 supplied questions through `POST /ask` using `scripts/
 
 Q11 answered both parts with separate citations for the domestic hotel limit and the expense approval threshold. All three out-of-scope questions returned an empty citation list.
 
+### Browser testing
+
+Swagger UI at `/docs` provides a manual check of `POST /ask`. Use **Try it out** to submit the paternity leave question and check for a cited answer. Submit the dog-in-office question to check for `answered: false` and an empty citation list. [Browser walkthrough in the README](README.md#test-in-a-browser)
+
 ---
 
 ## 2. Evaluation Findings
