@@ -1,4 +1,5 @@
 """Validate HTTP requests and delegate questions to the answer service."""
+
 import asyncio
 from functools import partial
 import logging
@@ -11,6 +12,7 @@ from app.schemas import AskRequest, AskResponse
 from app.services.answer_service import AnswerService, build_default_answer_service
 
 LOGGER = logging.getLogger(__name__)
+
 # Leave time to serialize and send the response within the 60-second limit.
 ASK_TIMEOUT_SECONDS = 59.0
 app = FastAPI(

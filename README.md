@@ -47,7 +47,7 @@ The service listens on `0.0.0.0:8000` by default. Set `PORT` to use a different 
 ```bash
 curl -i http://localhost:8000/health
 curl -i -H 'Content-Type: application/json' \
-  -d '{"question":"How much paternity leave do I get?"}' \
+  -d '{"question": "How much paternity leave do I get?"}' \
   http://localhost:8000/ask
 ```
 
@@ -65,7 +65,9 @@ If port `8000` is in use, start the server with `PORT=8001 python3 -m app.main`.
 2. Enter this JSON in the request body.
 
    ```json
-   {"question": "How much paternity leave do I get?"}
+   {
+     "question": "How much paternity leave do I get?"
+   }
    ```
 
 3. Click **Execute**. Under **Server response**, expect HTTP `200`, `answered: true`, and an answer of 10 working days with a citation to `08_parental_leave_policy`, section `2`.

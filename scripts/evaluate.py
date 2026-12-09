@@ -1,8 +1,8 @@
 """Run the supplied questions through POST /ask and save the responses to CSV.
-
 With --base-url, use a running server. Otherwise, call the same app in process.
 After the run, review each answer against the policies and fill outcome and notes.
 """
+
 from __future__ import annotations
 
 from argparse import ArgumentParser
@@ -31,9 +31,7 @@ RESULT_COLUMNS = [
 
 
 def format_citations(citations: list[dict[str, Any]]) -> str:
-
     """Turn API citations into `doc_id#section` tokens joined by semicolons.
-
     Deduplicate repeated sections (keeping first-seen order) so the CSV stays
     clean even when an answer pulls two quotes from the same section.
     """
@@ -51,7 +49,11 @@ def load_questions(input_path: Path) -> list[dict[str, str]]:
     """Read questions from the supplied CSV."""
     with input_path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        if not reader.fieldnames or "id" not in reader.fieldnames or "question" not in reader.fieldnames:
+        if (
+            not reader.fieldnames
+            or "id" not in reader.fieldnames
+            or "question" not in reader.fieldnames
+        ):
             raise ValueError(f"{input_path} must contain 'id' and 'question' columns")
         return [row for row in reader]
 
@@ -96,19 +98,27 @@ async def evaluate_all(
 
     rows: list[dict[str, str]] = []
     ask_url = f"{base_url.rstrip('/')}/ask"
-    async with httpx.AsyncClient(transport=transport, timeout=timeout_seconds) as client:
+    async with httpx.AsyncClient(
+        transport=transport, timeout=timeout_seconds
+    ) as client:
         for index, item in enumerate(questions, start=1):
             if index > 1 and delay_seconds > 0:
                 await asyncio.sleep(delay_seconds)
-            print(f"Evaluating {index}/{len(questions)} (question {item['id']})", flush=True)
-            payload = await ask_question(client, item["question"], ask_url=ask_url, retries=retries)
+            print(
+                f"Evaluating {index}/{len(questions)} (question {item['id']})",
+                flush=True,
+            )
+            payload = await ask_question(
+                client, item["question"], ask_url=ask_url, retries=retries
+            )
             rows.append(_to_result_row(item, payload))
     return rows
 
 
-def _to_result_row(question_row: dict[str, str], payload: dict[str, Any]) -> dict[str, str]:
-    
-    #Map an API response payload to one results.csv row."""
+def _to_result_row(
+    question_row: dict[str, str], payload: dict[str, Any]
+) -> dict[str, str]:
+    """Map an API response payload to one results.csv row."""
 
     answered = bool(payload["answered"])
     return {
@@ -117,7 +127,6 @@ def _to_result_row(question_row: dict[str, str], payload: dict[str, Any]) -> dic
         "answered": "true" if answered else "false",
         "answer": str(payload["answer"]),
         "citations": format_citations(payload.get("citations", [])),
-
         # Leave outcome and notes blank for human review after the evaluation run.
         "outcome": "",
         "notes": "",

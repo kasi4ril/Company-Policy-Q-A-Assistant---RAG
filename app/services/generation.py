@@ -1,4 +1,5 @@
 """OpenAI-compatible chat completion adapter and strict JSON parsing."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -26,17 +27,28 @@ class LLMSettings:
 class OpenAICompatibleChatClient:
     """Minimal adapter for /v1/chat/completions-compatible cloud APIs."""
 
-    def __init__(self, settings: LLMSettings, *, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self,
+        settings: LLMSettings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ):
         if not settings.api_key.strip():
             raise GenerationError("LLM_API_KEY is not configured")
         if not settings.model.strip():
             raise GenerationError("LLM_MODEL is not configured")
-        if not settings.base_url.startswith(("https://", "http://localhost", "http://127.0.0.1")):
-            raise GenerationError("LLM_BASE_URL must use HTTPS, except for a local development endpoint")
+        if not settings.base_url.startswith(
+            ("https://", "http://localhost", "http://127.0.0.1")
+        ):
+            raise GenerationError(
+                "LLM_BASE_URL must use HTTPS, except for a local development endpoint"
+            )
         self.settings = settings
         self.transport = transport
 
-    async def generate_json(self, *, system_prompt: str, user_prompt: str) -> GeneratedAnswer:
+    async def generate_json(
+        self, *, system_prompt: str, user_prompt: str
+    ) -> GeneratedAnswer:
         """Hit /chat/completions at temperature=0 and parse the JSON into GeneratedAnswer."""
         base_url = self.settings.base_url.rstrip("/")
         url = f"{base_url}/chat/completions"
@@ -68,9 +80,18 @@ class OpenAICompatibleChatClient:
             return GeneratedAnswer.model_validate(decoded)
         except GenerationError:
             raise
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, ValidationError) as exc:
+        except (
+            httpx.HTTPError,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+            ValidationError,
+        ) as exc:
             # Avoid exposing provider response bodies, request headers, or keys.
-            raise GenerationError("The language model request or structured response failed") from exc
+            raise GenerationError(
+                "The language model request or structured response failed"
+            ) from exc
 
 
 def _remove_json_fence(content: str) -> str:

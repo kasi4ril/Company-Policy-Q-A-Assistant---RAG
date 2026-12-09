@@ -1,4 +1,5 @@
 """Orchestrate retrieval, generation, refusal, and citation validation."""
+
 from __future__ import annotations
 
 import asyncio

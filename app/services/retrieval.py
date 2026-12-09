@@ -1,8 +1,8 @@
 """Hybrid keyword + dense retrieval with reciprocal-rank fusion.
-
 The small corpus uses an in-process BM25 implementation and precomputed dense
 embeddings. There is no external vector database dependency at this scale.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -68,7 +68,9 @@ class BM25Index:
                     continue
                 df = self.doc_freq[term]
                 idf = math.log(1.0 + (self.n_docs - df + 0.5) / (df + 0.5))
-                norm = tf + self.k1 * (1.0 - self.b + self.b * doc_len / (self.avgdl or 1.0))
+                norm = tf + self.k1 * (
+                    1.0 - self.b + self.b * doc_len / (self.avgdl or 1.0)
+                )
                 score += idf * tf * (self.k1 + 1.0) / norm
             results.append(score)
         return results
@@ -99,7 +101,7 @@ class SentenceTransformerEmbedder:
 
 
 def read_sections(path: Path) -> list[PolicySection]:
-    """Load the generated JSONL section manifest."""
+    """Load the generated JSONL section manifest"""
     sections: list[PolicySection] = []
     with path.open(encoding="utf-8") as stream:
         for line_no, line in enumerate(stream, start=1):
@@ -109,19 +111,27 @@ def read_sections(path: Path) -> list[PolicySection]:
                 payload = json.loads(line)
                 sections.append(PolicySection(**payload))
             except (json.JSONDecodeError, TypeError, ValueError) as exc:
-                raise ValueError(f"Invalid section manifest at {path}:{line_no}") from exc
+                raise ValueError(
+                    f"Invalid section manifest at {path}:{line_no}"
+                ) from exc
     if not sections:
         raise ValueError(f"Section manifest is empty: {path}")
     return sections
 
 
 def build_embedding_manifest(
-    sections: Sequence[PolicySection], embedder: Embedder, output_path: Path, *, model_name: str
+    sections: Sequence[PolicySection],
+    embedder: Embedder,
+    output_path: Path,
+    *,
+    model_name: str,
 ) -> None:
     """Embed section text and persist vectors with source fingerprints."""
     vectors = embedder.encode([section.text for section in sections])
     if len(vectors) != len(sections):
-        raise ValueError("Embedder returned a different number of vectors than sections")
+        raise ValueError(
+            "Embedder returned a different number of vectors than sections"
+        )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as stream:
         for section, vector in zip(sections, vectors, strict=True):
@@ -153,11 +163,15 @@ def read_embedding_manifest(
                 section = by_id[chunk_id]
                 vector = [float(value) for value in record["vector"]]
             except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
-                raise ValueError(f"Invalid embedding manifest at {path}:{line_no}") from exc
+                raise ValueError(
+                    f"Invalid embedding manifest at {path}:{line_no}"
+                ) from exc
             if record.get("model_name") != expected_model:
                 raise ValueError(f"Embedding model mismatch for {chunk_id}")
             if record.get("source_sha256") != section.source_sha256:
-                raise ValueError(f"Stale embedding: source changed for {chunk_id}; rebuild the index")
+                raise ValueError(
+                    f"Stale embedding: source changed for {chunk_id}; rebuild the index"
+                )
             if not vector or any(not math.isfinite(value) for value in vector):
                 raise ValueError(f"Invalid vector for {chunk_id}")
             if dimensions is None:
@@ -170,7 +184,9 @@ def read_embedding_manifest(
     if set(vectors) != set(by_id):
         missing = sorted(set(by_id) - set(vectors))
         extra = sorted(set(vectors) - set(by_id))
-        raise ValueError(f"Embedding manifest does not match sections; missing={missing}, extra={extra}")
+        raise ValueError(
+            f"Embedding manifest does not match sections; missing={missing}, extra={extra}"
+        )
     return vectors
 
 
@@ -188,8 +204,11 @@ class HybridRetriever:
         if not sections:
             raise ValueError("HybridRetriever requires at least one policy section")
         if (embedder is None) != (vectors is None):
-            raise ValueError("Provide both embedder and vectors for dense retrieval, or neither")
+            raise ValueError(
+                "Provide both embedder and vectors for dense retrieval, or neither"
+            )
         self.sections = list(sections)
+
         # Boost semantic labels for retrieval without changing cited source text.
         # The heading and file stem are deliberately repeated as lightweight
         # title fields; this helps distinguish, for example, annual-leave carryover
@@ -202,12 +221,13 @@ class HybridRetriever:
         self.embedder = embedder
         self.vectors = vectors
         self.rrf_k = rrf_k
-        if vectors is not None and set(vectors) != {section.chunk_id for section in self.sections}:
+        if vectors is not None and set(vectors) != {
+            section.chunk_id for section in self.sections
+        }:
             raise ValueError("Dense vector IDs do not match policy section IDs")
 
     def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchHit]:
         """Rank sections with Reciprocal Rank Fusion (RRF) and return the top_k.
-
         I fuse ranks (1 / (rrf_k + rank)) instead of raw BM25 and cosine
         scores because those two scales don't mix cleanly without tuning.
         """
@@ -217,7 +237,9 @@ class HybridRetriever:
             raise ValueError("top_k must be at least 1")
 
         bm25_scores = self.bm25.scores(query)
-        bm25_order = sorted(range(len(self.sections)), key=lambda i: bm25_scores[i], reverse=True)
+        bm25_order = sorted(
+            range(len(self.sections)), key=lambda i: bm25_scores[i], reverse=True
+        )
         bm25_order = [i for i in bm25_order if bm25_scores[i] > 0]
 
         dense_scores: list[float] | None = None
@@ -233,7 +255,9 @@ class HybridRetriever:
                 if len(vector) != len(query_vector):
                     raise ValueError("Query and corpus embedding dimensions differ")
                 dense_scores.append(_cosine(query_vector, vector))
-            dense_order = sorted(range(len(self.sections)), key=lambda i: dense_scores[i], reverse=True)
+            dense_order = sorted(
+                range(len(self.sections)), key=lambda i: dense_scores[i], reverse=True
+            )
 
         fused: dict[int, float] = {}
         for rank, index in enumerate(bm25_order, start=1):
@@ -261,4 +285,6 @@ def _cosine(left: Sequence[float], right: Sequence[float]) -> float:
     right_norm = math.sqrt(sum(float(x) * float(x) for x in right))
     if left_norm == 0 or right_norm == 0:
         return 0.0
-    return sum(float(x) * float(y) for x, y in zip(left, right, strict=True)) / (left_norm * right_norm)
+    return sum(float(x) * float(y) for x, y in zip(left, right, strict=True)) / (
+        left_norm * right_norm
+    )

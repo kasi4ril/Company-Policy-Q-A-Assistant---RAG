@@ -12,7 +12,10 @@ def test_all_ten_policies_load_and_have_stable_ids():
     assert len(list(POLICIES_DIR.glob("*.md"))) == 10
     assert sections
     assert all(section.doc_id.endswith("_policy") for section in sections)
-    assert all(section.chunk_id == f"{section.doc_id}:{section.section}:0" for section in sections)
+    assert all(
+        section.chunk_id == f"{section.doc_id}:{section.section}:0"
+        for section in sections
+    )
 
 
 def test_section_parse_preserves_exact_citable_text():

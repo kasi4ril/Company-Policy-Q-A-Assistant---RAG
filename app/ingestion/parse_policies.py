@@ -1,9 +1,9 @@
 """Parse source Markdown into section-level evidence records.
-
 For this assessment corpus, numbered Markdown H2 headings define evidence
 boundaries. We retain the original text verbatim so later citation checks can
 compare generated quotes against the exact source.
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -11,13 +11,14 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
-SECTION_HEADING = re.compile(r"^##\s+(?P<section>\d+)\.\s+(?P<heading>.+?)\s*$", re.MULTILINE)
+SECTION_HEADING = re.compile(
+    r"^##\s+(?P<section>\d+)\.\s+(?P<heading>.+?)\s*$", re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
 class PolicySection:
     """One numbered H2 section from a policy file.
-
     I use `<doc_id>:<section>:0` as the chunk_id and keep the file's SHA-256
     hash so we catch stale embeddings right away if a policy file is edited.
     """
@@ -36,6 +37,7 @@ class PolicySection:
 
 def parse_policy(path: Path, *, data_root: Path | None = None) -> list[PolicySection]:
     """Return one evidence record per numbered H2 section in a policy file."""
+
     source_bytes = path.read_bytes()
     source = source_bytes.decode("utf-8")
     source_digest = sha256(source_bytes).hexdigest()
@@ -51,9 +53,12 @@ def parse_policy(path: Path, *, data_root: Path | None = None) -> list[PolicySec
 
     sections: list[PolicySection] = []
     for index, match in enumerate(matches):
-        section_end = matches[index + 1].start() if index + 1 < len(matches) else len(source)
+        section_end = (
+            matches[index + 1].start() if index + 1 < len(matches) else len(source)
+        )
+
         # Keep the heading and body exactly as present in the policy file.
-        raw_text = source[match.start():section_end].strip()
+        raw_text = source[match.start() : section_end].strip()
         if not raw_text:
             continue
         section_no = match.group("section")

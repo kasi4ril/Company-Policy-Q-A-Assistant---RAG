@@ -1,5 +1,4 @@
-
-#Build an inspectable section-level corpus manifest (retrieval comes next)."""
+"""Build an inspectable section-level corpus manifest (retrieval comes next)."""
 
 from __future__ import annotations
 
@@ -14,13 +13,14 @@ OUTPUT = ROOT / "indexes" / "policy_sections.jsonl"
 
 
 def main() -> None:
-   
-    #Parsing the policy Markdown files and save indexes/policy_sections.jsonl.
-    
+    # Parsing the policy Markdown files and save indexes/policy_sections.jsonl.
+
     sections = chunk_sections(load_policy_sections(POLICIES_DIR))
     write_sections_jsonl(sections, OUTPUT)
     doc_count = len(list(POLICIES_DIR.glob("*.md")))
-    print(f"Loaded {doc_count} policies; wrote {len(sections)} section chunks to {OUTPUT}")
+    print(
+        f"Loaded {doc_count} policies; wrote {len(sections)} section chunks to {OUTPUT}"
+    )
 
 
 if __name__ == "__main__":

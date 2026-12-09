@@ -51,15 +51,19 @@ def test_no_lexical_evidence_returns_deterministic_refusal_without_llm():
 
 def test_supported_answer_is_citation_checked_before_returning():
     retriever = StubRetriever([make_hit()])
-    llm = StubLLM(GeneratedAnswer(
-        answered=True,
-        answer="Fathers and partners receive 10 working days of paternity leave at full pay.",
-        citations=[{
-            "doc_id": "08_parental_leave_policy",
-            "section": "2",
-            "quote": "Fathers and partners receive 10 working days of paternity leave at full pay.",
-        }],
-    ))
+    llm = StubLLM(
+        GeneratedAnswer(
+            answered=True,
+            answer="Fathers and partners receive 10 working days of paternity leave at full pay.",
+            citations=[
+                {
+                    "doc_id": "08_parental_leave_policy",
+                    "section": "2",
+                    "quote": "Fathers and partners receive 10 working days of paternity leave at full pay.",
+                }
+            ],
+        )
+    )
     service = AnswerService(retriever, llm)
     answer = asyncio.run(service.answer("How much paternity leave?"))
     assert answer.answered is True

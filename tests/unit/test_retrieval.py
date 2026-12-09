@@ -36,16 +36,24 @@ def section(chunk_id, text, doc_id="demo_policy", number="1"):
 
 def test_tokenizer_keeps_currency_and_normalizes_formatted_amounts():
     assert tokenize("NGN 80,000 per night on 31 March") == [
-        "ngn", "80000", "per", "night", "on", "31", "march"
+        "ngn",
+        "80000",
+        "per",
+        "night",
+        "on",
+        "31",
+        "march",
     ]
 
 
 def test_bm25_ranks_exact_policy_terms():
-    index = BM25Index([
-        "Domestic hotels maximum NGN 80000 per night",
-        "Annual leave carry over days",
-        "Paternity leave working days",
-    ])
+    index = BM25Index(
+        [
+            "Domestic hotels maximum NGN 80000 per night",
+            "Annual leave carry over days",
+            "Paternity leave working days",
+        ]
+    )
     scores = index.scores("domestic hotel NGN 80000")
     assert scores[0] > scores[1]
     assert scores[0] > scores[2]
@@ -91,12 +99,15 @@ def test_embedding_manifest_rejects_source_hash_mismatch(tmp_path: Path):
     policy_section = section("demo_policy:1:0", "## 1. Test\nEvidence")
     manifest = tmp_path / "embeddings.jsonl"
     manifest.write_text(
-        json.dumps({
-            "chunk_id": policy_section.chunk_id,
-            "source_sha256": "outdated",
-            "model_name": "test-model",
-            "vector": [1.0, 0.0],
-        }) + "\n",
+        json.dumps(
+            {
+                "chunk_id": policy_section.chunk_id,
+                "source_sha256": "outdated",
+                "model_name": "test-model",
+                "vector": [1.0, 0.0],
+            }
+        )
+        + "\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="Stale embedding"):

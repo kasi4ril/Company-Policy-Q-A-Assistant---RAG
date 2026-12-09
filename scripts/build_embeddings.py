@@ -1,9 +1,8 @@
-
 """Generate dense vectors for the policy section manifest.
-
 to be run after scripts/build_index.py. The first run downloads the configured local
 embedding model; later runs can reuse its model cache.
 """
+
 from __future__ import annotations
 
 import os
@@ -22,9 +21,8 @@ MODEL_NAME = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v
 
 
 def main() -> None:
-    
-    #Embed the policy sections and save vectors with their source hashes.
-    
+    # Embed the policy sections and save vectors with their source hashes.
+
     sections = read_sections(SECTIONS)
     embedder = SentenceTransformerEmbedder(MODEL_NAME)
     build_embedding_manifest(sections, embedder, OUTPUT, model_name=MODEL_NAME)

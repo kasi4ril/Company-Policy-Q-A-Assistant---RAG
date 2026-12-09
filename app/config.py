@@ -1,4 +1,5 @@
-#Small environment-based configuration surface."""
+"""Small environment-based configuration surface."""
+
 import os
 
 from dotenv import load_dotenv
@@ -12,8 +13,7 @@ load_dotenv()
 
 
 def get_port() -> int:
-
-    #Grab the port from PORT (defaults to 8000).
+    # Grab the port from PORT (defaults to 8000).
 
     raw_port = os.getenv("PORT", "8000")
     try:

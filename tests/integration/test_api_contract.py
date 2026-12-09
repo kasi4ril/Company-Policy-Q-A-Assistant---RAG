@@ -70,10 +70,14 @@ def test_slow_retrieval_returns_a_timeout_error(monkeypatch):
             return []
 
     monkeypatch.setattr(main_module, "ASK_TIMEOUT_SECONDS", 0.1)
-    monkeypatch.setattr(app.state, "answer_service", AnswerService(SlowRetriever(), None), raising=False)
+    monkeypatch.setattr(
+        app.state, "answer_service", AnswerService(SlowRetriever(), None), raising=False
+    )
     with TestClient(app) as test_client:
         try:
-            response = test_client.post("/ask", json={"question": "What is the hotel limit?"})
+            response = test_client.post(
+                "/ask", json={"question": "What is the hotel limit?"}
+            )
             assert retrieval_started.is_set()
             assert response.status_code == 500
             assert set(response.json()) == {"error"}
